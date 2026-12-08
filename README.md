@@ -9,7 +9,8 @@ Projet MLOps du cours : modèle de classification qui prédit si un client va r�
 3. [TP3 – Suivi des expériences MLflow](#tp3--suivi-des-expériences-mlflow)
 4. [TP4 – Registre de modèles et API FastAPI](#tp4--registre-de-modèles-et-api-fastapi)
 5. [TP5 – Docker et Docker Compose](#tp5--docker-et-docker-compose)
-6. [Branches](#branches)
+6. [TP6 – CI/CD : GitHub Actions et Jenkins](#tp6--cicd--github-actions-et-jenkins)
+7. [Branches](#branches)
 
 ## Structure du dépôt
 
@@ -31,6 +32,12 @@ Projet MLOps du cours : modèle de classification qui prédit si un client va r�
 | `.dockerignore` | Fichiers exclus de l'image |
 | `requirements.txt` | Dépendances épinglées de l'image |
 | `docker-compose.yml` | Stack MLflow + API |
+| `entrainer_ci.py` | Entraîne le modèle dans `model/` sans serveur MLflow (CI) |
+| `test_ci.py` | Tests automatiques pytest de l'API (`TestClient`) |
+| `requirements-dev.txt` | Outils de test (pytest, httpx) |
+| `.github/workflows/ci.yml` | Workflow GitHub Actions : tests, image, publication |
+| `Jenkinsfile` | Pipeline Jenkins (même étapes que GitHub Actions) |
+| `jenkins/` | Serveur Jenkins dans Docker (Dockerfile, plugins, Compose) |
 
 ## TP1 – Données et modèle
 
@@ -142,6 +149,57 @@ Navigateur / test_api.py
 ```
 
 Les fichiers locaux `mlflow.db`, `mlruns/` et `model/` sont ignorés par Git : lancez `exporter_modele.py` avant `docker build` pour recréer `model/`. Le registre de Compose, lui, vit dans le volume `mlflow-data`.
+
+## TP6 – CI/CD : GitHub Actions et Jenkins
+
+Le dossier `model/` n'est pas dans Git : chaque pipeline entraîne le modèle (`entrainer_ci.py`, `random_state=42`), lance les tests, puis construit l'image. La publication n'a lieu que depuis `develop`.
+
+### Tests en local
+
+```powershell
+pip install -r requirements-dev.txt
+python entrainer_ci.py
+pytest test_ci.py -v       # 4 passed
+```
+
+### GitHub Actions (`.github/workflows/ci.yml`)
+
+Déclenché à chaque push sur `develop` ou `tp*`, et à chaque pull request vers `develop`.
+
+| Job | Étapes |
+|---|---|
+| `tests` | checkout → Python 3.11 → pip install → `entrainer_ci.py` → `pytest test_ci.py` → artefact `modele` |
+| `image` (`needs: tests`) | récupère `model/` → `docker build` → sur `develop` : push `ghcr.io/kirazul/churn-api:latest` et `:<sha>` |
+
+Publication Docker Hub (facultative) : ajouter les secrets du dépôt `DOCKERHUB_USERNAME` et `DOCKERHUB_TOKEN` (Settings → Secrets and variables → Actions). Sans eux, l'étape est ignorée.
+
+### Jenkins (`jenkins/` + `Jenkinsfile`)
+
+```powershell
+docker compose -f jenkins/docker-compose.yml up -d --build
+docker compose -f jenkins/docker-compose.yml exec jenkins cat /var/jenkins_home/secrets/initialAdminPassword
+```
+
+- Interface : http://localhost:8080
+- Identifiant `github-pat` (Username with password : compte GitHub + jeton `repo`, `write:packages`)
+- Job **Multibranch Pipeline** `churn-api` : source GitHub `Kirazul/mlops`, filtre `develop tp*`, script `Jenkinsfile`
+
+Stages : `Installer` → `Entrainer` → `Tests` (rapport JUnit) → `Image Docker` → `Publier sur GHCR` (uniquement sur `develop`, étiquette `jenkins-<numéro>`).
+
+Déclenchement automatique : `ngrok http 8080`, puis webhook GitHub `https://<adresse-ngrok>/github-webhook/` (événement push).
+
+```powershell
+docker compose -f jenkins/docker-compose.yml down     # arrête Jenkins (volume conservé)
+```
+
+### GitHub Actions ou Jenkins ?
+
+| Critère | GitHub Actions | Jenkins |
+|---|---|---|
+| Où ça tourne | Runners du cloud GitHub | Votre serveur / poste |
+| Installation | Aucune (un fichier YAML) | Serveur, plugins, mises à jour |
+| Pipeline | `ci.yml` (YAML) | `Jenkinsfile` (Groovy) |
+| Déclenchement | Natif à chaque push | Webhook (adresse publique, ngrok) |
 
 ## Branches
 

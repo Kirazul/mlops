@@ -12,7 +12,7 @@ Projet MLOps du cours : modèle de classification qui prédit si un client va r�
 6. [TP6 – CI/CD : GitHub Actions et Jenkins](#tp6--cicd--github-actions-et-jenkins)
 7. [Branches](#branches)
 
-## Structure du dépôt
+## Structure du dépôt 1
 
 | Fichier | Rôle |
 |---|---|

@@ -85,6 +85,23 @@ docker stop api
 docker rm api
 ```
 
+### Publier l'image (GHCR et Docker Hub)
+
+```powershell
+docker login ghcr.io -u kirazul             # mot de passe : jeton GitHub (write:packages)
+docker tag churn-api:1.0 ghcr.io/kirazul/churn-api:1.0
+docker push ghcr.io/kirazul/churn-api:1.0
+
+docker login -u xkirazul                     # Docker Hub
+docker tag churn-api:1.0 xkirazul/churn-api:1.0
+docker push xkirazul/churn-api:1.0
+```
+
+Images publiées :
+
+- GHCR : `ghcr.io/kirazul/churn-api:1.0` (et `latest`)
+- Docker Hub : [`xkirazul/churn-api:1.0`](https://hub.docker.com/r/xkirazul/churn-api) (et `latest`)
+
 ### Docker Compose (MLflow + API)
 
 Au premier lancement, le registre MLflow est vide : on l'alimente avant de démarrer l'API.

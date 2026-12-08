@@ -153,7 +153,7 @@ Les fichiers locaux `mlflow.db`, `mlruns/` et `model/` sont ignorés par Git : l
 
 ## TP6 – CI/CD : GitHub Actions et Jenkins
 
-Le dossier `model/` n'est pas dans Git : chaque pipeline entraîne le modèle (`entrainer_ci.py`, `random_state=42`), lance les tests, puis construit l'image. La publication n'a lieu que depuis `develop`.
+Le dossier `model/` n'est pas dans Git : chaque pipeline entraîne le modèle (`entrainer_ci.py`, `random_state=42`), lance les tests, puis construit et publie l'image depuis `develop` et les branches de TP (`tp*`). Seul `develop` met à jour l'étiquette `latest`.
 
 ### Tests en local
 
@@ -170,7 +170,7 @@ Déclenché à chaque push sur `develop` ou `tp*`, et à chaque pull request ver
 | Job | Étapes |
 |---|---|
 | `tests` | checkout → Python 3.11 → pip install → `entrainer_ci.py` → `pytest test_ci.py` → artefact `modele` |
-| `image` (`needs: tests`) | récupère `model/` → `docker build` → sur `develop` : push `ghcr.io/kirazul/churn-api:latest` et `:<sha>` |
+| `image` (`needs: tests`) | récupère `model/` → `docker build` → push `ghcr.io/kirazul/churn-api` : `latest` + `<sha>` sur `develop`, `<branche>` + `<sha>` sur `tp*` |
 
 Publication Docker Hub (facultative) : ajouter les secrets du dépôt `DOCKERHUB_USERNAME` et `DOCKERHUB_TOKEN` (Settings → Secrets and variables → Actions). Sans eux, l'étape est ignorée.
 
@@ -185,7 +185,7 @@ docker compose -f jenkins/docker-compose.yml exec jenkins cat /var/jenkins_home/
 - Identifiant `github-pat` (Username with password : compte GitHub + jeton `repo`, `write:packages`)
 - Job **Multibranch Pipeline** `churn-api` : source GitHub `Kirazul/mlops`, filtre `develop tp*`, script `Jenkinsfile`
 
-Stages : `Installer` → `Entrainer` → `Tests` (rapport JUnit) → `Image Docker` → `Publier sur GHCR` (uniquement sur `develop`, étiquette `jenkins-<numéro>`).
+Stages : `Installer` → `Entrainer` → `Tests` (rapport JUnit) → `Image Docker` → `Publier sur GHCR` (sur `develop` : `jenkins-<numéro>` ; sur `tp*` : `jenkins-<branche>-<numéro>`).
 
 Déclenchement automatique : `ngrok http 8080`, puis webhook GitHub `https://<adresse-ngrok>/github-webhook/` (événement push).
 

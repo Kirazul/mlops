@@ -44,8 +44,8 @@ pipeline {
         }
 
         stage('Publier sur GHCR') {
-            // when : cette étape ne s'exécute que sur la branche develop
-            when { branch 'develop' }
+            // when : publier depuis develop et depuis les branches de TP (tp*)
+            when { anyOf { branch 'develop'; branch 'tp*' } }
             steps {
                 // withCredentials : injecte « github-pat » sans l'afficher
                 withCredentials([usernamePassword(credentialsId: 'github-pat',
@@ -53,7 +53,9 @@ pipeline {
                                                   passwordVariable: 'GH_TOKEN')]) {
                     sh '''
                         echo "$GH_TOKEN" | docker login ghcr.io -u "$GH_USER" --password-stdin
-                        IMAGE=ghcr.io/$(echo "$GH_USER" | tr A-Z a-z)/churn-api:jenkins-$BUILD_NUMBER
+                        # develop : jenkins-<n> ; branche de TP : jenkins-<branche>-<n>
+                        if [ "$BRANCH_NAME" = "develop" ]; then TAG=jenkins-$BUILD_NUMBER; else TAG=jenkins-$BRANCH_NAME-$BUILD_NUMBER; fi
+                        IMAGE=ghcr.io/$(echo "$GH_USER" | tr A-Z a-z)/churn-api:$TAG
                         docker tag churn-api:$BUILD_NUMBER $IMAGE
                         docker push $IMAGE
                     '''
